@@ -1,59 +1,79 @@
 # Evergreen
 
-A WordPress plugin that automatically enables auto-updates for plugins when they're installed or activated. Decisions, not options.
+Turns on auto-updates for every plugin you install or activate. Decisions, not options.
 
-## The Problem
+## Why it exists
 
-Every time you install a plugin, WordPress makes you manually flip the auto-update switch. One plugin? Fine. Ten plugins across a dozen client sites? That's tedious busywork.
+WordPress has supported plugin auto-updates since 5.5, and every new plugin still shows up with the toggle switched off. So you install a plugin, go back to the Plugins screen, and flip the switch. Every time, on every site.
 
-Evergreen fixes this by doing it for you. Install a plugin, it gets auto-updates. Activate a plugin, it gets auto-updates. One less thing to think about.
+One plugin? Fine. Ten plugins across a dozen client sites? That's an afternoon of busywork, and the plugin you forget keeps running whatever version you installed until somebody notices.
 
-## How It Works
+Evergreen flips the switch for you the moment a plugin lands or activates.
 
-Evergreen hooks into two WordPress actions:
+The idea came from Jos Velasco's [Trac ticket #58389](https://core.trac.wordpress.org/ticket/58389) and an offhand comment on the fedi from Andy Fragen.
 
-1. **`upgrader_process_complete`** — fires when a plugin is installed
-2. **`activate_plugin`** — fires when a plugin is activated
+## How it works
 
-When either event happens, the plugin gets added to WordPress's `auto_update_plugins` option. Evergreen also tracks which plugins it enrolled in a separate option for clean uninstall.
+Evergreen hooks two WordPress actions:
 
-## Features
+- **`upgrader_process_complete`** fires after `Plugin_Upgrader` installs a plugin, whether that happens in wp-admin, WP-CLI, or your own code.
+- **`activate_plugin`** fires on every activation, including network activations on multisite.
 
-- **Automatic enrollment** — any plugin you install or activate gets auto-updates enabled
-- **Works everywhere** — WordPress admin, WP-CLI, programmatic installs, whatever
-- **Clean uninstall** — only removes the auto-update settings it added, nothing else
-- **Zero configuration** — no settings page, no options, no decisions to make
+Either one adds the plugin to `auto_update_plugins`, the same network-wide site option the core toggle writes to. Evergreen records the plugins it enrolled in `evergreen_managed_plugins`, so uninstall knows what it's allowed to undo.
 
-## Automatic Updates
+Evergreen decides once per plugin. Every plugin it handles goes into `evergreen_seen_plugins`, and Evergreen never enrolls anything on that list again.
 
-This plugin supports [Git Updater](https://git-updater.com/). Install it and you'll get update notifications when new versions are released.
+The rest of the rules:
+
+- **Your settings stay yours.** If you turned auto-updates on for a plugin before Evergreen got to it, Evergreen leaves it off the managed list. Same goes for a plugin you switch off and later switch back on.
+- **Existing plugins stay put.** Activating Evergreen leaves everything already installed alone. Evergreen enrolls an inactive plugin the first time you activate it.
+- **Deleted plugins get forgotten.** Core leaves deleted plugins in `auto_update_plugins`. Evergreen removes the entries it added and drops the plugin from its own lists, so a reinstall counts as a fresh install.
 
 ## Requirements
 
-- WordPress 6.0+
-- PHP 8.3+
+- WordPress 6.0 or later
+- PHP 8.3 or later
 
 ## Installation
 
-1. Upload the `evergreen` directory to `/wp-content/plugins/`
-2. Activate through the Plugins menu
+1. Upload the `evergreen` directory to `/wp-content/plugins/`.
+2. Activate it from the Plugins screen. On multisite, network activate it so Evergreen sees installs from the network admin.
 
-That's it. From now on, any plugin you install or activate will have auto-updates enabled.
+Evergreen supports [Git Updater](https://git-updater.com/), so you'll get update notices when new versions ship. And yes, Evergreen enrolls itself.
 
-## Uninstalling
+## Usage
 
-If you uninstall Evergreen, it will:
+There's no settings page. Evergreen makes one decision per plugin, so there's nothing to configure.
 
-- Remove auto-update settings **only** for plugins it enrolled
-- Delete its tracking data
-- Leave plugins you manually enabled for auto-updates untouched
+To see it work, install a plugin with WP-CLI and check its auto-update status:
+
+```bash
+wp plugin install query-monitor --activate
+wp plugin auto-updates status query-monitor
+```
+
+## FAQ
+
+**Will it turn on auto-updates for plugins I already have?**
+
+Nope. Active plugins stay the way you left them. An inactive plugin gets auto-updates the first time you activate it.
+
+**I turned auto-updates off for a plugin. Will Evergreen turn them back on?**
+
+Nope. Evergreen makes its call once, and whatever you do after that wins.
+
+**Does it work on multisite?**
+
+Yep. WordPress keeps one plugin auto-update setting for the whole network, and Evergreen writes to that same setting. Network activate it.
+
+**What happens when I uninstall it?**
+
+Evergreen turns off auto-updates for the plugins it enrolled that you haven't touched since, then deletes its tracking options. Anything you turned on yourself stays on.
+
+## About the name
+
+Like the plants. An evergreen stays green all year, and a plugin with auto-updates on stays current without you checking on it.
 
 ## License
 
-GPL-3.0-or-later
-
-## Credits
-
-**Author:** [Jason Cosper](https://github.com/boogah)
-
-**Inspired by:** Jos Velasco ([Trac #58389](https://core.trac.wordpress.org/ticket/58389)) and Andy Fragen
+GPL-3.0-or-later. Built by [Jason Cosper](https://github.com/boogah) at [Little Room](https://littleroom.studio).
